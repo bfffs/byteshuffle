@@ -243,7 +243,7 @@ pub fn shuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
 /// ```
 #[cfg(feature = "nightly")]
 #[cfg_attr(docsrs, doc(cfg(feature = "nightly")))]
-pub fn shuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_>) {
+pub fn shuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>) {
     assert!(buf.capacity() >= src.len());
     unsafe {
         let dst: *mut u8 = buf.as_mut().as_mut_ptr().cast();
@@ -342,7 +342,7 @@ pub fn unshuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
 /// ```
 #[cfg(feature = "nightly")]
 #[cfg_attr(docsrs, doc(cfg(feature = "nightly")))]
-pub fn unshuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_>) {
+pub fn unshuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>) {
     assert!(buf.capacity() >= src.len());
     unsafe {
         let dst: *mut u8 = buf.as_mut().as_mut_ptr().cast();
