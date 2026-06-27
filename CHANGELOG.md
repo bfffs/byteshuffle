@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Added SIMD acceleration for ARM NEON
   (#[3](https://github.com/bfffs/byteshuffle/pull/3)
 
+### Changed
+
+- Updated the unstable `nightly` feature to account for the `BorrowedCursor`
+  changes in Rust 1.98.0 .
+  (#[5](https://github.com/bfffs/byteshuffle/pull/5)
+
 ## [0.1.2] - 2026-01-13
 
 ### Fixed
