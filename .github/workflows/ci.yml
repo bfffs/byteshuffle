@@ -46,6 +46,24 @@ jobs:
       - name: Doc
         run: cargo doc --no-deps
 
+  big-endian:
+    name: stable s390x-unknown-linux-gnu
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_LINKER: s390x-linux-gnu-gcc
+      CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_RUNNER: qemu-s390x -L /usr/s390x-linux-gnu
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: s390x-unknown-linux-gnu
+      - name: Install cross-compilation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-s390x-linux-gnu qemu-user
+      - name: Test
+        run: cargo test --target s390x-unknown-linux-gnu --all-targets
+
   nightly:
     name: nightly
     runs-on: ubuntu-latest
