@@ -10,6 +10,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Added SIMD acceleration for ARM NEON
   (#[3](https://github.com/bfffs/byteshuffle/pull/3)
 
+- `ParseSimdError` now implements `std::error::Error`.
+
+
 ### Changed
 
 - Updated the unstable `nightly` feature to account for the `BorrowedCursor`

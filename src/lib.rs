@@ -35,7 +35,7 @@
 
 #[cfg(feature = "nightly")]
 use std::io::BorrowedCursor;
-use std::{mem, str::FromStr};
+use std::{error::Error, fmt, mem, str::FromStr};
 
 use cfg_if::cfg_if;
 use ctor::ctor;
@@ -77,6 +77,14 @@ pub enum SimdImpl {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ParseSimdImplErr;
+
+impl fmt::Display for ParseSimdImplErr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("invalid SIMD implementation")
+    }
+}
+
+impl Error for ParseSimdImplErr {}
 
 impl FromStr for SimdImpl {
     type Err = ParseSimdImplErr;
