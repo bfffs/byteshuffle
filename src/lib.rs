@@ -131,8 +131,8 @@ pub unsafe fn select_implementation(impl_: SimdImpl) {
                 },
                 SimdImpl::Generic => unsafe { IMPL = (generic::shuffle, generic::unshuffle); },
                 SimdImpl::Sse2 => unsafe { IMPL = (sse2::shuffle, sse2::unshuffle); },
-                SimdImpl::Avx2 => unsafe { IMPL = (avx2::shuffle, sse2::unshuffle); },
-                SimdImpl::Avx512F => unsafe { IMPL = (avx512f::shuffle, sse2::unshuffle); },
+                SimdImpl::Avx2 => unsafe { IMPL = (avx2::shuffle, avx2::unshuffle); },
+                SimdImpl::Avx512F => unsafe { IMPL = (avx512f::shuffle, avx2::unshuffle); },
             }
         } else if #[cfg(target_arch = "aarch64")] {
             match impl_ {
