@@ -41,8 +41,8 @@ unsafe fn shuffle2(
     dst: *mut u8,
 ) {
     const TS: usize = 2;
-    let mut ymm0: [__m256i; 16] = mem::zeroed();
-    let mut ymm1: [__m256i; 16] = mem::zeroed();
+    let mut ymm0: [__m256i; 2] = mem::zeroed();
+    let mut ymm1: [__m256i; 2] = mem::zeroed();
     // Create the shuffle mask.
     // NOTE: The XMM/YMM 'set' intrinsics require the arguments to be ordered from
     // most to least significant (i.e., their order is reversed when compared to
