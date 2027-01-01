@@ -23,6 +23,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 - Use the correct unshuffle routines when the user forces either the AVX2 or AVX512F implementations.
 
+- Added missing CPU feature checks that could've resulted in crashes on CPUs
+  with AVX512F but without either AVX512BW or AVX512VL
+
 ## [0.1.2] - 2026-01-13
 
 ### Fixed

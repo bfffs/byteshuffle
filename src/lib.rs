@@ -67,7 +67,7 @@ pub enum SimdImpl {
     /// Use the AVX2 instruction set
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     Avx2,
-    /// Use the AVX512F + AVX512BW instruction sets
+    /// Use the AVX512F + AVX512BW + AVX512VL instruction sets
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     Avx512F,
     /// Use the NEON instruction set
@@ -127,7 +127,10 @@ pub unsafe fn select_implementation(impl_: SimdImpl) {
         if #[cfg(any(target_arch = "x86", target_arch = "x86_64"))] {
             match impl_ {
                 SimdImpl::Auto => {
-                    if is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512bw"){
+                    if is_x86_feature_detected!("avx512f")
+                        && is_x86_feature_detected!("avx512bw")
+                        && is_x86_feature_detected!("avx512vl")
+                    {
                         unsafe { IMPL = (avx512f::shuffle, avx2::unshuffle); }
                     } else if is_x86_feature_detected!("avx2") {
                         unsafe { IMPL = (avx2::shuffle, avx2::unshuffle); }
@@ -411,7 +414,9 @@ mod t {
             case::avx2(crate::avx2::shuffle, is_x86_feature_detected!("avx2")))]
         #[cfg_attr(any(target_arch = "x86", target_arch = "x86_64"),
             case::avx512f(crate::avx512f::shuffle,
-                        is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512bw")
+                        is_x86_feature_detected!("avx512f")
+                            && is_x86_feature_detected!("avx512bw")
+                            && is_x86_feature_detected!("avx512vl")
             )
         )]
         #[cfg_attr(target_arch = "aarch64", case::neon(crate::neon::shuffle, true))]
