@@ -43,6 +43,8 @@ jobs:
         run: cargo build
       - name: Test
         run: cargo test --all-targets
+      - name: Test large typesize
+        run: cargo test --release -- --ignored --test-threads=1
       - name: Doc
         run: cargo doc --no-deps
 
