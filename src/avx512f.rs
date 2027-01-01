@@ -274,6 +274,13 @@ mod t {
         fn t() {
             require_avx512f!();
 
+            #[target_feature(enable = "avx512f", enable = "avx512vl")]
+            unsafe fn run(input: &[u8], actual: &mut [u8]) {
+                let x = _mm256_loadu_si256(input.as_ptr() as *const __m256i);
+                let y = shuffle_8x4(x);
+                _mm256_storeu_si256(actual.as_mut_ptr() as *mut __m256i, y);
+            }
+
             #[rustfmt::skip]
             let input = vec![
                 0, 1, 2, 3, 16, 17, 18, 19, 32, 33, 34, 35, 48, 49, 50, 51,
@@ -281,10 +288,8 @@ mod t {
             let mut want = vec![0; 32];
             let mut actual = vec![0; 32];
             unsafe {
-                let x = _mm256_loadu_si256(input.as_ptr() as *const __m256i);
-                let y = shuffle_8x4(x);
                 crate::generic::shuffle(4, input.len(), input.as_ptr(), want.as_mut_ptr());
-                _mm256_storeu_si256(actual.as_mut_ptr() as *mut __m256i, y);
+                run(&input, &mut actual);
             }
             assert_eq!(want, actual);
         }

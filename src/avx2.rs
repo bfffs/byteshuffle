@@ -319,6 +319,7 @@ unsafe fn shuffle_tiled(
 //     }
 // }
 
+#[target_feature(enable = "avx2")]
 pub unsafe fn shuffle(typesize: usize, len: usize, src: *const u8, dst: *mut u8) {
     let vectorized_chunk_size = typesize * mem::size_of::<__m256i>();
     // If the blocksize is not a multiple of both the typesize and
@@ -360,6 +361,7 @@ pub unsafe fn shuffle(typesize: usize, len: usize, src: *const u8, dst: *mut u8)
 /// AVX2 optimized unshuffle for 2-byte type sizes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "avx2")]
 unsafe fn unshuffle2(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -394,6 +396,7 @@ unsafe fn unshuffle2(
 /// AVX2 optimized unshuffle for 16-byte type sizes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "avx2")]
 unsafe fn unshuffle16(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -470,6 +473,7 @@ unsafe fn unshuffle16(
 /// AVX2 optimized unshuffle for type sizes larger than 16 bytes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "avx2")]
 unsafe fn unshuffle_tiled(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -618,6 +622,7 @@ unsafe fn unshuffle_tiled(
     }
 }
 
+#[target_feature(enable = "avx2")]
 pub unsafe fn unshuffle(typesize: usize, len: usize, src: *const u8, dst: *mut u8) {
     let vectorized_chunk_size = typesize * mem::size_of::<__m256i>();
     // If the blocksize is not a multiple of both the typesize and

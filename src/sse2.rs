@@ -27,6 +27,7 @@ const SO128I: usize = mem::size_of::<__m128i>();
 /// SSE2 optimized shuffle for 2-byte type sizes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "sse2")]
 unsafe fn shuffle2(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -67,6 +68,7 @@ unsafe fn shuffle2(
 /// SSE2 optimized shuffle for 16-byte type sizes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "sse2")]
 unsafe fn shuffle16(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -125,6 +127,7 @@ unsafe fn shuffle16(
 /// SSE2 optimized shuffle for type sizes larger than 16 bytes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "sse2")]
 unsafe fn shuffle_tiled(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -194,6 +197,7 @@ unsafe fn shuffle_tiled(
     }
 }
 
+#[target_feature(enable = "sse2")]
 pub unsafe fn shuffle(typesize: usize, len: usize, src: *const u8, dst: *mut u8) {
     let vectorized_chunk_size = typesize * mem::size_of::<__m128i>();
     // If the blocksize is not a multiple of both the typesize and
@@ -235,6 +239,7 @@ pub unsafe fn shuffle(typesize: usize, len: usize, src: *const u8, dst: *mut u8)
 /// SSE2 optimized unshuffle for 2-byte type sizes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "sse2")]
 unsafe fn unshuffle2(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -269,6 +274,7 @@ unsafe fn unshuffle2(
 /// SSE2 optimized unshuffle for 16-byte type sizes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "sse2")]
 unsafe fn unshuffle16(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -339,6 +345,7 @@ unsafe fn unshuffle16(
 /// SSE2 optimized unshuffle for type sizes larger than 16 bytes
 // Author: Francesc Alted <francesc@blosc.org>
 #[allow(clippy::needless_range_loop)] // I don't like this suggestion
+#[target_feature(enable = "sse2")]
 unsafe fn unshuffle_tiled(
     vectorizable_elements: usize,
     total_elements: usize,
@@ -415,6 +422,7 @@ unsafe fn unshuffle_tiled(
     }
 }
 
+#[target_feature(enable = "sse2")]
 pub unsafe fn unshuffle(typesize: usize, len: usize, src: *const u8, dst: *mut u8) {
     let vectorized_chunk_size = typesize * mem::size_of::<__m128i>();
     // If the blocksize is not a multiple of both the typesize and
