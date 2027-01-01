@@ -109,53 +109,69 @@ impl FromStr for SimdImpl {
 #[ctor]
 fn select_implementation_ctor() {
     // Safe because we're single-threaded before main
-    unsafe { select_implementation(SimdImpl::Auto) }
+    unsafe {
+        select_implementation(SimdImpl::Auto);
+    }
 }
 
-/// Force the use of a particular CPU instruction set, globally.
+/// Select the best available CPU instruction set up to `impl_`, globally.
 ///
-/// The default behavior is to automatically select, which should normally work best.  But this
-/// function may be used to force a lower instruction set for test and benchmarking purposes, or if
-/// one of the higher level optimizations does not work well.
+/// The default behavior is to automatically select the best available implemenation.  But this
+/// function may be used to cap the instruction set for test and benchmarking purposes, or if one
+/// of the higher level optimizations does not work well.  If the requested instruction set is not
+/// supported by the current CPU, it will automatically fall back to the best supported lower
+/// instruction set.
+///
+/// Returns the [`SimdImpl`] that was actually selected.
 ///
 /// # Safety
 ///
 /// May not be called concurrently with any other function in this library.
-pub unsafe fn select_implementation(impl_: SimdImpl) {
+pub unsafe fn select_implementation(impl_: SimdImpl) -> SimdImpl {
     // Safe because ctor guarantees only one writer at a time
     cfg_if! {
         if #[cfg(any(target_arch = "x86", target_arch = "x86_64"))] {
-            match impl_ {
-                SimdImpl::Auto => {
-                    if is_x86_feature_detected!("avx512f")
-                        && is_x86_feature_detected!("avx512bw")
-                        && is_x86_feature_detected!("avx512vl")
-                    {
-                        unsafe { IMPL = (avx512f::shuffle, avx2::unshuffle); }
-                    } else if is_x86_feature_detected!("avx2") {
-                        unsafe { IMPL = (avx2::shuffle, avx2::unshuffle); }
-                    } else if is_x86_feature_detected!("sse2") {
-                        unsafe { IMPL = (sse2::shuffle, sse2::unshuffle); }
-                    } else {
-                        unsafe { IMPL = (generic::shuffle, generic::unshuffle); }
-                    }
+            let has_avx512 = is_x86_feature_detected!("avx512f")
+                && is_x86_feature_detected!("avx512bw")
+                && is_x86_feature_detected!("avx512vl");
+            let has_avx2 = is_x86_feature_detected!("avx2");
+            let has_sse2 = is_x86_feature_detected!("sse2");
+
+            let selected = match impl_ {
+                SimdImpl::Auto | SimdImpl::Avx512F if has_avx512 => SimdImpl::Avx512F,
+                SimdImpl::Auto | SimdImpl::Avx512F | SimdImpl::Avx2 if has_avx2 => SimdImpl::Avx2,
+                SimdImpl::Auto | SimdImpl::Avx512F | SimdImpl::Avx2 | SimdImpl::Sse2
+                    if has_sse2 =>
+                {
+                    SimdImpl::Sse2
                 },
-                SimdImpl::Generic => unsafe { IMPL = (generic::shuffle, generic::unshuffle); },
-                SimdImpl::Sse2 => unsafe { IMPL = (sse2::shuffle, sse2::unshuffle); },
-                SimdImpl::Avx2 => unsafe { IMPL = (avx2::shuffle, avx2::unshuffle); },
-                SimdImpl::Avx512F => unsafe { IMPL = (avx512f::shuffle, avx2::unshuffle); },
+                _ => SimdImpl::Generic,
+            };
+            unsafe {
+                IMPL = match selected {
+                    SimdImpl::Avx512F => (avx512f::shuffle, avx2::unshuffle),
+                    SimdImpl::Avx2 => (avx2::shuffle, avx2::unshuffle),
+                    SimdImpl::Sse2 => (sse2::shuffle, sse2::unshuffle),
+                    SimdImpl::Generic | SimdImpl::Auto => (generic::shuffle, generic::unshuffle),
+                };
             }
+            selected
         } else if #[cfg(target_arch = "aarch64")] {
             match impl_ {
                 SimdImpl::Auto | SimdImpl::Neon => {
                     // NEON is always available on aarch64
                     unsafe { IMPL = (neon::shuffle, neon::unshuffle); }
+                    SimdImpl::Neon
                 },
-                SimdImpl::Generic => unsafe { IMPL = (generic::shuffle, generic::unshuffle); },
+                SimdImpl::Generic => {
+                    unsafe { IMPL = (generic::shuffle, generic::unshuffle); }
+                    SimdImpl::Generic
+                },
             }
         } else {
             let _ = impl_;
             unsafe { IMPL = (generic::shuffle, generic::unshuffle); }
+            SimdImpl::Generic
         }
     }
 }

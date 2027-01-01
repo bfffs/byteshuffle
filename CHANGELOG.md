@@ -12,12 +12,16 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 - `ParseSimdError` now implements `std::error::Error`.
 
-
 ### Changed
 
 - Updated the unstable `nightly` feature to account for the `BorrowedCursor`
   changes in Rust 1.98.0 .
   (#[5](https://github.com/bfffs/byteshuffle/pull/5)
+
+- Removed the ability to use `select_implementation` to select implementations
+  that aren't available on the current processor.  `select_implementation` will
+  now select the best available implementation up to what the user requested,
+  and return the name of what it actually selected.
 
 ### Fixed
 
