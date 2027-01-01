@@ -38,6 +38,13 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Fixed a heap overflow in `unshuffle_objects` when the `src` array has the wrong length.
   (#[8](https://github.com/bfffs/byteshuffle/pull/8)
 
+### Removed
+
+- Removed the ability to shuffle arrays with typesize greater than 64 MiB,
+  because that could generate overflow errors in some of the SIMD accelerated
+  routines.
+  (#[8](https://github.com/bfffs/byteshuffle/pull/8)
+
 ## [0.1.2] - 2026-01-13
 
 ### Fixed

@@ -53,6 +53,23 @@ mod sse2;
 type LlFunc = unsafe fn(usize, usize, *const u8, *mut u8);
 static mut IMPL: (LlFunc, LlFunc) = (generic::shuffle, generic::unshuffle);
 
+/// The maximum supported `typesize` in bytes.
+///
+/// Passing a `typesize` larger than `MAX_TYPESIZE` to any shuffle or unshuffle
+/// function will panic.  This limit guarantees that internal cannot overflow on either 32-bit or
+/// 64-bit targets.
+///
+/// Since the compressibility benefit of shuffling diminishes with increasing typesize, there is
+/// little point to shuffle huge objects anyway.
+pub const MAX_TYPESIZE: usize = (u32::MAX / 64) as usize;
+
+fn validate_typesize(typesize: usize) {
+    assert!(
+        typesize <= MAX_TYPESIZE,
+        "typesize must not exceed MAX_TYPESIZE"
+    );
+}
+
 /// Explicitly specify an instruction set to use.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
@@ -197,9 +214,13 @@ pub unsafe fn select_implementation(impl_: SimdImpl) -> SimdImpl {
     doc = "assert_eq!(out, [0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04]);"
 )]
 /// ```
+/// # Panics
+///
+/// Panics if `size_of::<T>() <= 1` or `size_of::<T>() > MAX_TYPESIZE`.
 pub fn shuffle_objects<T: Copy>(src: &[T]) -> Vec<u8> {
     let ts = mem::size_of::<T>();
     assert!(ts > 1, "No point shuffling plain [u8]");
+    assert!(ts <= MAX_TYPESIZE, "typesize must not exceed MAX_TYPESIZE");
     let mut dst = Vec::with_capacity(mem::size_of_val(src));
     // Safe because we src and dst have same length in bytes
     unsafe {
@@ -217,6 +238,10 @@ pub fn shuffle_objects<T: Copy>(src: &[T]) -> Vec<u8> {
 /// Shuffle a byte array whose contents are known to approximately repeat with
 /// period `typesize`.
 ///
+/// # Panics
+///
+/// Panics if `typesize == 0` or `typesize > MAX_TYPESIZE`.
+///
 /// # Examples
 /// ```
 /// # use byteshuffle::*;
@@ -225,6 +250,7 @@ pub fn shuffle_objects<T: Copy>(src: &[T]) -> Vec<u8> {
 /// assert_eq!(out, [0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04]);
 /// ```
 pub fn shuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
+    validate_typesize(typesize);
     let mut dst = Vec::with_capacity(src.len());
     // Safe because src and dst have the same capacity
     unsafe {
@@ -236,6 +262,10 @@ pub fn shuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
 
 /// Like [`shuffle`], but allows the caller to control allocation for the output.
 ///
+/// # Panics
+///
+/// Panics if `src.len() != dst.len()`, `typesize == 0`, or `typesize > MAX_TYPESIZE`.
+///
 /// # Examples
 /// ```
 /// # use byteshuffle::*;
@@ -245,6 +275,7 @@ pub fn shuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
 /// assert_eq!(out, [0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04]);
 /// ```
 pub fn shuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
+    validate_typesize(typesize);
     assert_eq!(src.len(), dst.len());
     // Safe because src and dst have the same length
     unsafe {
@@ -253,6 +284,10 @@ pub fn shuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
 }
 
 /// Like [`shuffle_into`], but works with uninitialized output buffers.
+///
+/// # Panics
+///
+/// Panics if `buf.capacity() < src.len()`, `typesize == 0`, or `typesize > MAX_TYPESIZE`.
 ///
 /// # Example
 /// ```
@@ -270,6 +305,7 @@ pub fn shuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
 #[cfg(feature = "nightly")]
 #[cfg_attr(docsrs, doc(cfg(feature = "nightly")))]
 pub fn shuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>) {
+    validate_typesize(typesize);
     assert!(buf.capacity() >= src.len());
     unsafe {
         let dst: *mut u8 = buf.as_mut().as_mut_ptr().cast();
@@ -287,6 +323,11 @@ pub fn shuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>)
 /// even require the same compiler version.  If you can't guarantee those conditions, then
 /// serialize and use [`shuffle`]/[`unshuffle`] instead.
 ///
+/// # Panics
+///
+/// Panics if `size_of::<T>() <= 1`, `size_of::<T>() > MAX_TYPESIZE`, or
+/// `src.len()` is not a multiple of `size_of::<T>()`.
+///
 /// # Examples
 /// ```
 /// # use byteshuffle::*;
@@ -298,6 +339,7 @@ pub fn shuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>)
 pub unsafe fn unshuffle_objects<T: Copy>(src: &[u8]) -> Vec<T> {
     let ts = mem::size_of::<T>();
     assert!(ts > 1, "No point shuffling plain [u8]");
+    assert!(ts <= MAX_TYPESIZE, "typesize must not exceed MAX_TYPESIZE");
     assert_eq!(src.len() % ts, 0, "src must be a multiple of the typesize in length");
     let mut dst = Vec::with_capacity(src.len() / ts);
     // Safe because we src and dst have same length in bytes
@@ -317,6 +359,10 @@ pub unsafe fn unshuffle_objects<T: Copy>(src: &[u8]) -> Vec<T> {
 /// Unshuffle a byte array whose contents are known to approximately repeat with
 /// period `typesize`.
 ///
+/// # Panics
+///
+/// Panics if `typesize == 0` or `typesize > MAX_TYPESIZE`.
+///
 /// # Examples
 /// ```
 /// # use byteshuffle::*;
@@ -325,6 +371,7 @@ pub unsafe fn unshuffle_objects<T: Copy>(src: &[u8]) -> Vec<T> {
 /// assert_eq!(out, [0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04]);
 /// ```
 pub fn unshuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
+    validate_typesize(typesize);
     let mut dst = Vec::with_capacity(src.len());
     unsafe {
         IMPL.1(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
@@ -334,6 +381,10 @@ pub fn unshuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
 }
 
 /// Like [`unshuffle`], but allows the caller to control allocation for the destination.
+///
+/// # Panics
+///
+/// Panics if `src.len() != dst.len()`, `typesize == 0`, or `typesize > MAX_TYPESIZE`.
 ///
 /// # Example
 /// ```
@@ -345,6 +396,7 @@ pub fn unshuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
 /// assert_eq!(out, [0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04]);
 /// ```
 pub fn unshuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
+    validate_typesize(typesize);
     assert_eq!(src.len(), dst.len());
     unsafe {
         IMPL.1(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
@@ -352,6 +404,10 @@ pub fn unshuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
 }
 
 /// Like [`unshuffle_into`], but works with uninitialized output buffers.
+///
+/// # Panics
+///
+/// Panics if `buf.capacity() < src.len()`, `typesize == 0`, or `typesize > MAX_TYPESIZE`.
 ///
 /// # Example
 /// ```
@@ -369,6 +425,7 @@ pub fn unshuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
 #[cfg(feature = "nightly")]
 #[cfg_attr(docsrs, doc(cfg(feature = "nightly")))]
 pub fn unshuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>) {
+    validate_typesize(typesize);
     assert!(buf.capacity() >= src.len());
     unsafe {
         let dst: *mut u8 = buf.as_mut().as_mut_ptr().cast();
@@ -550,6 +607,189 @@ mod t {
                 crate::generic::unshuffle(typesize, len, shuffled.as_ptr(), dst.as_mut_ptr());
             }
             assert_eq!(src, dst);
+        }
+    }
+
+    mod typesize_limits {
+        use rstest::rstest;
+
+        use super::*;
+
+        #[test]
+        fn max_typesize_allowed() {
+            let src = [1u8, 2, 3, 4, 5, 6, 7, 8];
+            let shuffled = shuffle(MAX_TYPESIZE, &src);
+            assert_eq!(shuffled, src);
+            let unshuffled = unshuffle(MAX_TYPESIZE, &shuffled);
+            assert_eq!(unshuffled, src);
+
+            let mut dst = [0u8; 8];
+            shuffle_into(MAX_TYPESIZE, &src, &mut dst);
+            assert_eq!(dst, src);
+            let mut out = [0u8; 8];
+            unshuffle_into(MAX_TYPESIZE, &dst, &mut out);
+            assert_eq!(out, src);
+        }
+
+        #[rstest]
+        #[case::zero(0)]
+        #[case::above_max(MAX_TYPESIZE + 1)]
+        #[case::usize_max(usize::MAX)]
+        #[should_panic]
+        fn shuffle_invalid_typesize(#[case] typesize: usize) {
+            let src = [0u8; 8];
+            let _ = shuffle(typesize, &src);
+        }
+
+        #[rstest]
+        #[case::zero(0)]
+        #[case::above_max(MAX_TYPESIZE + 1)]
+        #[case::usize_max(usize::MAX)]
+        #[should_panic]
+        fn shuffle_into_invalid_typesize(#[case] typesize: usize) {
+            let src = [0u8; 8];
+            let mut dst = [0u8; 8];
+            shuffle_into(typesize, &src, &mut dst);
+        }
+
+        #[rstest]
+        #[case::zero(0)]
+        #[case::above_max(MAX_TYPESIZE + 1)]
+        #[case::usize_max(usize::MAX)]
+        #[should_panic]
+        fn unshuffle_invalid_typesize(#[case] typesize: usize) {
+            let src = [0u8; 8];
+            let _ = unshuffle(typesize, &src);
+        }
+
+        #[rstest]
+        #[case::zero(0)]
+        #[case::above_max(MAX_TYPESIZE + 1)]
+        #[case::usize_max(usize::MAX)]
+        #[should_panic]
+        fn unshuffle_into_invalid_typesize(#[case] typesize: usize) {
+            let src = [0u8; 8];
+            let mut dst = [0u8; 8];
+            unshuffle_into(typesize, &src, &mut dst);
+        }
+
+        /// SIMD-accelerated shuffle should work with the maximum typesize
+        #[rstest]
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        #[cfg_attr(
+            target_arch = "x86_64",
+            case::sse2(
+                crate::sse2::shuffle,
+                MAX_TYPESIZE,
+                16 * MAX_TYPESIZE,
+                is_x86_feature_detected!("sse2")
+            )
+        )]
+        #[cfg_attr(
+            target_arch = "x86_64",
+            case::avx2(
+                crate::avx2::shuffle,
+                MAX_TYPESIZE,
+                32 * MAX_TYPESIZE,
+                is_x86_feature_detected!("avx2")
+            )
+        )]
+        #[cfg_attr(
+            target_arch = "x86_64",
+            case::avx512f(
+                crate::avx512f::shuffle,
+                MAX_TYPESIZE & !3,
+                8 * (MAX_TYPESIZE & !3),
+                is_x86_feature_detected!("avx512f")
+                    && is_x86_feature_detected!("avx512bw")
+                    && is_x86_feature_detected!("avx512vl")
+            )
+        )]
+        #[cfg_attr(
+            target_arch = "aarch64",
+            case::neon(crate::neon::shuffle, MAX_TYPESIZE, 16 * MAX_TYPESIZE, true)
+        )]
+        #[ignore = "requires up to ~4 GiB RAM"]
+        fn shuffle_max_typesize_simd(
+            #[case] f: unsafe fn(usize, usize, *const u8, *mut u8),
+            #[case] typesize: usize,
+            #[case] len: usize,
+            #[case] has_feature: bool,
+        ) {
+            if !has_feature {
+                eprintln!("Skipping: CPU feature unavailable.");
+                return;
+            }
+
+            let src: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
+            let mut dst: Vec<u8> = Vec::with_capacity(len);
+            unsafe {
+                f(typesize, len, src.as_ptr(), dst.as_mut_ptr());
+                dst.set_len(len);
+            }
+
+            let total_elements = len / typesize;
+            for j in 0..typesize {
+                let row = &dst[j * total_elements..(j + 1) * total_elements];
+                for (i, &actual) in row.iter().enumerate() {
+                    let expected = ((i * typesize + j) % 251) as u8;
+                    assert_eq!(actual, expected, "mismatch at element {i}, byte {j}");
+                }
+            }
+        }
+
+        /// SIMD-accelerated unshuffle should work with the maximum typesize
+        #[rstest]
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        #[cfg_attr(
+            target_arch = "x86_64",
+            case::sse2(
+                crate::sse2::unshuffle,
+                MAX_TYPESIZE,
+                16 * MAX_TYPESIZE,
+                is_x86_feature_detected!("sse2")
+            )
+        )]
+        #[cfg_attr(
+            target_arch = "x86_64",
+            case::avx2(
+                crate::avx2::unshuffle,
+                MAX_TYPESIZE,
+                32 * MAX_TYPESIZE,
+                is_x86_feature_detected!("avx2")
+            )
+        )]
+        #[cfg_attr(
+            target_arch = "aarch64",
+            case::neon(crate::neon::unshuffle, MAX_TYPESIZE, 16 * MAX_TYPESIZE, true)
+        )]
+        #[ignore = "requires up to ~4 GiB RAM"]
+        fn unshuffle_max_typesize_simd(
+            #[case] f: unsafe fn(usize, usize, *const u8, *mut u8),
+            #[case] typesize: usize,
+            #[case] len: usize,
+            #[case] has_feature: bool,
+        ) {
+            if !has_feature {
+                eprintln!("Skipping: CPU feature unavailable.");
+                return;
+            }
+
+            let src: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
+            let mut dst: Vec<u8> = Vec::with_capacity(len);
+            unsafe {
+                f(typesize, len, src.as_ptr(), dst.as_mut_ptr());
+                dst.set_len(len);
+            }
+
+            let total_elements = len / typesize;
+            for i in 0..total_elements {
+                let elem = &dst[i * typesize..(i + 1) * typesize];
+                for (j, &actual) in elem.iter().enumerate() {
+                    let expected = ((j * total_elements + i) % 251) as u8;
+                    assert_eq!(actual, expected, "mismatch at element {i}, byte {j}");
+                }
+            }
         }
     }
 }
