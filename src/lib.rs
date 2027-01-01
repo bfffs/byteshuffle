@@ -212,7 +212,6 @@ pub fn shuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
         IMPL.0(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
         dst.set_len(src.len());
     }
-    assert_eq!(src.len(), dst.len());
     dst
 }
 
@@ -311,7 +310,6 @@ pub fn unshuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
         IMPL.1(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
         dst.set_len(src.len());
     }
-    assert_eq!(src.len(), dst.len());
     dst
 }
 
