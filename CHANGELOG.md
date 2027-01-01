@@ -27,12 +27,16 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
-- Use the correct unshuffle routines when the user forces either the AVX2 or AVX512F implementations.
+- Use the correct unshuffle routines when the user forces either the AVX2 or
+  AVX512F implementations.
   (#[7](https://github.com/bfffs/byteshuffle/pull/7)
 
 - Added missing CPU feature checks that could've resulted in crashes on CPUs
   with AVX512F but without either AVX512BW or AVX512VL
   (#[7](https://github.com/bfffs/byteshuffle/pull/7)
+
+- Fixed a heap overflow in `unshuffle_objects` when the `src` array has the wrong length.
+  (#[8](https://github.com/bfffs/byteshuffle/pull/8)
 
 ## [0.1.2] - 2026-01-13
 
