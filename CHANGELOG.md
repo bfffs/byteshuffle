@@ -11,6 +11,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   (#[3](https://github.com/bfffs/byteshuffle/pull/3)
 
 - `ParseSimdError` now implements `std::error::Error`.
+  (#[7](https://github.com/bfffs/byteshuffle/pull/7)
 
 ### Changed
 
@@ -22,13 +23,16 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   that aren't available on the current processor.  `select_implementation` will
   now select the best available implementation up to what the user requested,
   and return the name of what it actually selected.
+  (#[7](https://github.com/bfffs/byteshuffle/pull/7)
 
 ### Fixed
 
 - Use the correct unshuffle routines when the user forces either the AVX2 or AVX512F implementations.
+  (#[7](https://github.com/bfffs/byteshuffle/pull/7)
 
 - Added missing CPU feature checks that could've resulted in crashes on CPUs
   with AVX512F but without either AVX512BW or AVX512VL
+  (#[7](https://github.com/bfffs/byteshuffle/pull/7)
 
 ## [0.1.2] - 2026-01-13
 
