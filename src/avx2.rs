@@ -635,9 +635,9 @@ pub unsafe fn unshuffle(typesize: usize, len: usize, src: *const u8, dst: *mut u
     let total_elements = len / typesize;
 
     // If the block size is too small to be vectorized,
-    // use the generic implementation.
+    // use the sse2 implementation, which has a smaller chunk size.
     if len < vectorized_chunk_size {
-        crate::generic::unshuffle(typesize, len, src, dst);
+        crate::sse2::unshuffle(typesize, len, src, dst);
         return;
     }
 
@@ -732,8 +732,10 @@ mod t {
         use rstest::rstest;
 
         #[rstest]
+        #[case(2, 32)]
         #[case(2, 64)]
         #[case(2, 4096)]
+        #[case(16, 256)]
         #[case(16, 512)]
         #[case(16, 4096)]
         #[case(17, 272)]
