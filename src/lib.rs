@@ -282,10 +282,10 @@ pub fn shuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>)
 ///
 /// # Safety
 ///
-/// The `src` must've originally been produced by [`shuffle`], by a program that uses the exact
-/// same byte layout as this one.  That means the same wordsize, same endianness, and may even
-/// require the same compiler version.  If you can't guarantee those conditions, then serialize and
-/// use [`shuffle`]/[`unshuffle`] instead.
+/// The `src` must've originally been produced by [`shuffle_objects`], by a program that uses the
+/// exact same byte layout as this one.  That means the same wordsize, same endianness, and may
+/// even require the same compiler version.  If you can't guarantee those conditions, then
+/// serialize and use [`shuffle`]/[`unshuffle`] instead.
 ///
 /// # Examples
 /// ```
