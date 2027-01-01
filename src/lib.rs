@@ -298,6 +298,7 @@ pub fn shuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>)
 pub unsafe fn unshuffle_objects<T: Copy>(src: &[u8]) -> Vec<T> {
     let ts = mem::size_of::<T>();
     assert!(ts > 1, "No point shuffling plain [u8]");
+    assert_eq!(src.len() % ts, 0, "src must be a multiple of the typesize in length");
     let mut dst = Vec::with_capacity(src.len() / ts);
     // Safe because we src and dst have same length in bytes
     unsafe {
@@ -309,7 +310,7 @@ pub unsafe fn unshuffle_objects<T: Copy>(src: &[u8]) -> Vec<T> {
         );
         dst.set_len(src.len() / ts);
     }
-    assert_eq!(mem::size_of_val(src), mem::size_of_val(&dst[..]));
+    debug_assert_eq!(mem::size_of_val(src), mem::size_of_val(&dst[..]));
     dst
 }
 
