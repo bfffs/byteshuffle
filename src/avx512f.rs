@@ -1,4 +1,4 @@
-//! AVX2 optimized routines
+//! AVX512F optimized routines
 #[cfg(target_arch = "x86")]
 use core::arch::x86 as simd;
 #[cfg(target_arch = "x86_64")]
