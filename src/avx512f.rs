@@ -252,8 +252,11 @@ pub unsafe fn shuffle(typesize: usize, len: usize, src: *const u8, dst: *mut u8)
 mod t {
     macro_rules! require_avx512f {
         () => {
-            if !is_x86_feature_detected!("avx512f") || !is_x86_feature_detected!("avx512vl") {
-                eprintln!("Skipping: AVX512F or AVX512VL unavailable.");
+            if !is_x86_feature_detected!("avx512f")
+                || !is_x86_feature_detected!("avx512bw")
+                || !is_x86_feature_detected!("avx512vl")
+            {
+                eprintln!("Skipping: AVX512F, AVX512BW, or AVX512VL unavailable.");
                 return;
             }
         };
