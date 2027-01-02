@@ -21,10 +21,7 @@ impl Spec {
 fn select_impl() {
     let shuffle_impl = env::var("SHUFFLE_IMPL").map(|s| SimdImpl::from_str(s.as_str()));
     if let Ok(Ok(impl_)) = shuffle_impl {
-        // Safe because we're single-threaded before main
-        unsafe {
-            byteshuffle::select_implementation(impl_);
-        }
+        byteshuffle::select_implementation(impl_);
     }
 }
 

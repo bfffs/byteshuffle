@@ -15,6 +15,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Changed
 
+- `select_implementation` is now a safe function.
+  (#[8](https://github.com/bfffs/byteshuffle/pull/8)
+
 - Updated the unstable `nightly` feature to account for the `BorrowedCursor`
   changes in Rust 1.98.0 .
   (#[5](https://github.com/bfffs/byteshuffle/pull/5)
