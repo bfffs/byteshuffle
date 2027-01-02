@@ -26,10 +26,17 @@ cfg-if = "1.0"
 ctor = { version = "0.6.0", default-features = false, features = ["proc_macro"] }
 
 [dev-dependencies]
-criterion = "0.7"
+# Disable criterion's rayon feature so it will only use one CPU.  Switching cores makes the benchmarks noisier.
+criterion = { version = "0.7", default-features = false, features = ["plotters", "cargo_bench_support"] }
 rand = "0.9.0"
 rstest = "0.18.0"
 
+[target.'cfg(target_os = "freebsd")'.dev-dependencies]
+pmc-rs = "0.2.2"
+
 [[bench]]
-name = "shuffle"
+name = "hwpmc"
 harness = false
+
+[patch.crates-io]
+pmc-rs = { git = "https://github.com/asomers/pmc-rs", rev = "b3ff9e93e78" }
