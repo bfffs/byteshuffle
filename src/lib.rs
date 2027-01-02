@@ -35,7 +35,14 @@
 
 #[cfg(feature = "nightly")]
 use std::io::BorrowedCursor;
-use std::{error::Error, fmt, mem, str::FromStr};
+use std::{
+    error::Error,
+    fmt,
+    mem,
+    ptr,
+    str::FromStr,
+    sync::atomic::{AtomicPtr, Ordering},
+};
 
 use cfg_if::cfg_if;
 use ctor::ctor;
@@ -51,7 +58,44 @@ mod neon;
 mod sse2;
 
 type LlFunc = unsafe fn(usize, usize, *const u8, *mut u8);
-static mut IMPL: (LlFunc, LlFunc) = (generic::shuffle, generic::unshuffle);
+
+struct Impl {
+    shuffle:   LlFunc,
+    unshuffle: LlFunc,
+}
+
+static GENERIC_IMPL: Impl = Impl {
+    shuffle:   generic::shuffle,
+    unshuffle: generic::unshuffle,
+};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+static SSE2_IMPL: Impl = Impl {
+    shuffle:   sse2::shuffle,
+    unshuffle: sse2::unshuffle,
+};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+static AVX2_IMPL: Impl = Impl {
+    shuffle:   avx2::shuffle,
+    unshuffle: avx2::unshuffle,
+};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+static AVX512F_IMPL: Impl = Impl {
+    shuffle:   avx512f::shuffle,
+    unshuffle: avx2::unshuffle,
+};
+#[cfg(target_arch = "aarch64")]
+static NEON_IMPL: Impl = Impl {
+    shuffle:   neon::shuffle,
+    unshuffle: neon::unshuffle,
+};
+
+static IMPL: AtomicPtr<Impl> = AtomicPtr::new(ptr::from_ref(&GENERIC_IMPL).cast_mut());
+
+#[inline]
+fn current_impl() -> &'static Impl {
+    // Safe because IMPL always points to one of the immutable 'static Impl structs above.
+    unsafe { &*IMPL.load(Ordering::Relaxed) }
+}
 
 /// The maximum supported `typesize` in bytes.
 ///
@@ -125,10 +169,7 @@ impl FromStr for SimdImpl {
 
 #[ctor]
 fn select_implementation_ctor() {
-    // Safe because we're single-threaded before main
-    unsafe {
-        select_implementation(SimdImpl::Auto);
-    }
+    select_implementation(SimdImpl::Auto);
 }
 
 /// Select the best available CPU instruction set up to `impl_`, globally.
@@ -140,12 +181,7 @@ fn select_implementation_ctor() {
 /// instruction set.
 ///
 /// Returns the [`SimdImpl`] that was actually selected.
-///
-/// # Safety
-///
-/// May not be called concurrently with any other function in this library.
-pub unsafe fn select_implementation(impl_: SimdImpl) -> SimdImpl {
-    // Safe because ctor guarantees only one writer at a time
+pub fn select_implementation(impl_: SimdImpl) -> SimdImpl {
     cfg_if! {
         if #[cfg(any(target_arch = "x86", target_arch = "x86_64"))] {
             let has_avx512 = is_x86_feature_detected!("avx512f")
@@ -164,30 +200,29 @@ pub unsafe fn select_implementation(impl_: SimdImpl) -> SimdImpl {
                 },
                 _ => SimdImpl::Generic,
             };
-            unsafe {
-                IMPL = match selected {
-                    SimdImpl::Avx512F => (avx512f::shuffle, avx2::unshuffle),
-                    SimdImpl::Avx2 => (avx2::shuffle, avx2::unshuffle),
-                    SimdImpl::Sse2 => (sse2::shuffle, sse2::unshuffle),
-                    SimdImpl::Generic | SimdImpl::Auto => (generic::shuffle, generic::unshuffle),
-                };
-            }
+            let vtable = match selected {
+                SimdImpl::Avx512F => &AVX512F_IMPL,
+                SimdImpl::Avx2 => &AVX2_IMPL,
+                SimdImpl::Sse2 => &SSE2_IMPL,
+                SimdImpl::Generic | SimdImpl::Auto => &GENERIC_IMPL,
+            };
+            IMPL.store(ptr::from_ref(vtable).cast_mut(), Ordering::Relaxed);
             selected
         } else if #[cfg(target_arch = "aarch64")] {
             match impl_ {
                 SimdImpl::Auto | SimdImpl::Neon => {
                     // NEON is always available on aarch64
-                    unsafe { IMPL = (neon::shuffle, neon::unshuffle); }
+                    IMPL.store(ptr::from_ref(&NEON_IMPL).cast_mut(), Ordering::Relaxed);
                     SimdImpl::Neon
                 },
                 SimdImpl::Generic => {
-                    unsafe { IMPL = (generic::shuffle, generic::unshuffle); }
+                    IMPL.store(ptr::from_ref(&GENERIC_IMPL).cast_mut(), Ordering::Relaxed);
                     SimdImpl::Generic
                 },
             }
         } else {
             let _ = impl_;
-            unsafe { IMPL = (generic::shuffle, generic::unshuffle); }
+            IMPL.store(ptr::from_ref(&GENERIC_IMPL).cast_mut(), Ordering::Relaxed);
             SimdImpl::Generic
         }
     }
@@ -224,7 +259,7 @@ pub fn shuffle_objects<T: Copy>(src: &[T]) -> Vec<u8> {
     let mut dst = Vec::with_capacity(mem::size_of_val(src));
     // Safe because we src and dst have same length in bytes
     unsafe {
-        IMPL.0(
+        (current_impl().shuffle)(
             ts,
             mem::size_of_val(src),
             src.as_ptr() as *const u8,
@@ -254,7 +289,7 @@ pub fn shuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
     let mut dst = Vec::with_capacity(src.len());
     // Safe because src and dst have the same capacity
     unsafe {
-        IMPL.0(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
+        (current_impl().shuffle)(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
         dst.set_len(src.len());
     }
     dst
@@ -279,7 +314,7 @@ pub fn shuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
     assert_eq!(src.len(), dst.len());
     // Safe because src and dst have the same length
     unsafe {
-        IMPL.0(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
+        (current_impl().shuffle)(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
     }
 }
 
@@ -309,7 +344,7 @@ pub fn shuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8>)
     assert!(buf.capacity() >= src.len());
     unsafe {
         let dst: *mut u8 = buf.as_mut().as_mut_ptr().cast();
-        IMPL.0(typesize, src.len(), src.as_ptr(), dst);
+        (current_impl().shuffle)(typesize, src.len(), src.as_ptr(), dst);
         buf.advance(src.len());
     }
 }
@@ -344,7 +379,7 @@ pub unsafe fn unshuffle_objects<T: Copy>(src: &[u8]) -> Vec<T> {
     let mut dst = Vec::with_capacity(src.len() / ts);
     // Safe because we src and dst have same length in bytes
     unsafe {
-        IMPL.1(
+        (current_impl().unshuffle)(
             ts,
             mem::size_of_val(src),
             src.as_ptr(),
@@ -374,7 +409,7 @@ pub fn unshuffle(typesize: usize, src: &[u8]) -> Vec<u8> {
     validate_typesize(typesize);
     let mut dst = Vec::with_capacity(src.len());
     unsafe {
-        IMPL.1(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
+        (current_impl().unshuffle)(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
         dst.set_len(src.len());
     }
     dst
@@ -399,7 +434,7 @@ pub fn unshuffle_into(typesize: usize, src: &[u8], dst: &mut [u8]) {
     validate_typesize(typesize);
     assert_eq!(src.len(), dst.len());
     unsafe {
-        IMPL.1(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
+        (current_impl().unshuffle)(typesize, src.len(), src.as_ptr(), dst.as_mut_ptr());
     }
 }
 
@@ -429,7 +464,7 @@ pub fn unshuffle_buf(typesize: usize, src: &[u8], mut buf: BorrowedCursor<'_, u8
     assert!(buf.capacity() >= src.len());
     unsafe {
         let dst: *mut u8 = buf.as_mut().as_mut_ptr().cast();
-        IMPL.1(typesize, src.len(), src.as_ptr(), dst);
+        (current_impl().unshuffle)(typesize, src.len(), src.as_ptr(), dst);
         buf.advance(src.len());
     }
 }
